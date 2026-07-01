@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prediction Result — Wine Quality Predictor</title>
+    <meta name="description" content="Wine quality prediction result powered by ElasticNet and MLflow.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem 1rem;
+            background: linear-gradient(-45deg, #0f0c29, #302b63, #24243e, #0f0c29);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+            color: #e2e8f0;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.4);
+            }
+            50% {
+                box-shadow: 0 0 0 18px rgba(124, 58, 237, 0);
+            }
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .card {
+            width: 100%;
+            max-width: 480px;
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 24px;
+            padding: 3rem 2.5rem;
+            text-align: center;
+            animation: fadeInUp 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            box-shadow:
+                0 8px 32px rgba(0, 0, 0, 0.3),
+                inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        }
+
+        .header h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            margin-bottom: 2.5rem;
+            background: linear-gradient(135deg, #e2e8f0, #7c3aed);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .score-ring-wrapper {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .score-ring {
+            position: relative;
+            width: 160px;
+            height: 160px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: pulse 2.5s ease-in-out infinite;
+        }
+
+        /* Rotating gradient border */
+        .score-ring::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            padding: 4px;
+            background: conic-gradient(from 0deg, #7c3aed, #a855f7, #6d28d9, #7c3aed);
+            -webkit-mask:
+                linear-gradient(#fff 0 0) content-box,
+                linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            animation: spin 6s linear infinite;
+        }
+
+        .score-ring-inner {
+            width: calc(100% - 8px);
+            height: calc(100% - 8px);
+            border-radius: 50%;
+            background: rgba(15, 12, 41, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            z-index: 1;
+        }
+
+        .score-value {
+            font-size: 3rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #e2e8f0, #a855f7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1;
+        }
+
+        .score-label {
+            font-size: 0.9rem;
+            color: rgba(226, 232, 240, 0.55);
+            font-weight: 400;
+            margin-bottom: 1rem;
+            letter-spacing: 0.02em;
+        }
+
+        .quality-badge {
+            display: inline-block;
+            padding: 0.4rem 1.2rem;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            margin-bottom: 0.75rem;
+        }
+
+        .quality-desc {
+            font-size: 0.85rem;
+            color: rgba(226, 232, 240, 0.5);
+            font-weight: 300;
+            line-height: 1.5;
+            max-width: 320px;
+            margin: 0 auto 1rem;
+        }
+
+        .score-context {
+            font-size: 0.75rem;
+            color: rgba(226, 232, 240, 0.35);
+            margin-bottom: 1.5rem;
+        }
+
+        .legend {
+            width: 100%;
+            margin-bottom: 2rem;
+            padding: 1rem 1.25rem;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 14px;
+            text-align: left;
+        }
+
+        .legend-title {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: rgba(226, 232, 240, 0.4);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            margin-bottom: 0.6rem;
+        }
+
+        .legend-row {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.2rem 0;
+            font-size: 0.78rem;
+            color: rgba(226, 232, 240, 0.55);
+        }
+
+        .legend-row.active {
+            color: #e2e8f0;
+            font-weight: 500;
+        }
+
+        .legend-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .legend-range {
+            margin-left: auto;
+            font-size: 0.7rem;
+            color: rgba(226, 232, 240, 0.3);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .legend-row.active .legend-range {
+            color: rgba(226, 232, 240, 0.5);
+        }
+
+        .back-btn {
+            display: inline-block;
+            width: 100%;
+            padding: 1rem;
+            background: linear-gradient(135deg, #7c3aed, #6d28d9);
+            color: #ffffff;
+            border: none;
+            border-radius: 14px;
+            font-family: 'Inter', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+            cursor: pointer;
+            text-decoration: none;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            box-shadow: 0 4px 20px rgba(124, 58, 237, 0.3);
+        }
+
+        .back-btn:hover {
+            transform: scale(1.02);
+            box-shadow: 0 6px 28px rgba(124, 58, 237, 0.45);
+        }
+
+        .back-btn:active {
+            transform: scale(0.98);
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 2rem;
+            font-size: 0.75rem;
+            color: rgba(226, 232, 240, 0.3);
+            font-weight: 400;
+            letter-spacing: 0.04em;
+        }
+
+        @media (max-width: 600px) {
+            .card {
+                padding: 2rem 1.25rem;
+            }
+
+            .header h1 {
+                font-size: 1.35rem;
+            }
+
+            .score-ring {
+                width: 130px;
+                height: 130px;
+            }
+
+            .score-value {
+                font-size: 2.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <div class="header">
+            <h1>🍷 Prediction Result</h1>
+        </div>
+
+        <div class="score-ring-wrapper">
+            <div class="score-ring">
+                <div class="score-ring-inner">
+                    <span class="score-value">{{ prediction }}</span>
+                </div>
+            </div>
+        </div>
+
+        <p class="score-label">Predicted Quality Score</p>
+
+        <div id="quality-badge" class="quality-badge"></div>
+        <p id="quality-desc" class="quality-desc"></p>
+        <p class="score-context">Scale: 3 (lowest) — 8 (highest) in dataset</p>
+
+        <div class="legend" id="legend">
+            <div class="legend-title">Quality Scale</div>
+            <div class="legend-row" data-min="0" data-max="4">
+                <span class="legend-dot" style="background:#ef4444"></span>
+                Poor
+                <span class="legend-range">&lt; 4.0</span>
+            </div>
+            <div class="legend-row" data-min="4" data-max="5">
+                <span class="legend-dot" style="background:#f97316"></span>
+                Below Average
+                <span class="legend-range">4.0 – 5.0</span>
+            </div>
+            <div class="legend-row" data-min="5" data-max="5.5">
+                <span class="legend-dot" style="background:#eab308"></span>
+                Average
+                <span class="legend-range">5.0 – 5.5</span>
+            </div>
+            <div class="legend-row" data-min="5.5" data-max="6.5">
+                <span class="legend-dot" style="background:#22c55e"></span>
+                Good
+                <span class="legend-range">5.5 – 6.5</span>
+            </div>
+            <div class="legend-row" data-min="6.5" data-max="7.5">
+                <span class="legend-dot" style="background:#3b82f6"></span>
+                Very Good
+                <span class="legend-range">6.5 – 7.5</span>
+            </div>
+            <div class="legend-row" data-min="7.5" data-max="10">
+                <span class="legend-dot" style="background:#a855f7"></span>
+                Exceptional
+                <span class="legend-range">7.5+</span>
+            </div>
+        </div>
+
+        <a href="/" class="back-btn">Predict Again</a>
+
+        <div class="footer">
+            Powered by ElasticNet · MLflow
+        </div>
+    </main>
+
+    <script>
+        const score = {{ prediction }};
+        const badge = document.getElementById('quality-badge');
+        const desc = document.getElementById('quality-desc');
+
+        let label, color, bg, text;
+
+        if (score < 4) {
+            label = 'Poor';
+            color = '#ef4444'; bg = 'rgba(239,68,68,0.12)';
+            text = 'This wine scores below average. It may have noticeable flaws in taste or balance.';
+        } else if (score < 5) {
+            label = 'Below Average';
+            color = '#f97316'; bg = 'rgba(249,115,22,0.12)';
+            text = 'A below-average wine. Some aspects could be improved, such as acidity balance or aftertaste.';
+        } else if (score < 5.5) {
+            label = 'Average';
+            color = '#eab308'; bg = 'rgba(234,179,8,0.12)';
+            text = 'A decent everyday table wine. Balanced enough for casual drinking, nothing exceptional.';
+        } else if (score < 6.5) {
+            label = 'Good';
+            color = '#22c55e'; bg = 'rgba(34,197,94,0.12)';
+            text = 'A good quality wine with pleasant character. Well-balanced flavors suitable for most occasions.';
+        } else if (score < 7.5) {
+            label = 'Very Good';
+            color = '#3b82f6'; bg = 'rgba(59,130,246,0.12)';
+            text = 'An impressive wine with excellent structure and complexity. A great choice for special dinners.';
+        } else {
+            label = 'Exceptional';
+            color = '#a855f7'; bg = 'rgba(168,85,247,0.12)';
+            text = 'Outstanding quality — among the best in the dataset. Rich, complex, and well-crafted.';
+        }
+
+        badge.textContent = label;
+        badge.style.color = color;
+        badge.style.background = bg;
+        badge.style.border = '1px solid ' + color + '33';
+        desc.textContent = text;
+    </script>
+</body>
+</html>
